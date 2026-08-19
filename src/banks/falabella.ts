@@ -63,6 +63,11 @@ async function screenshotIfEnabled(page: Page, name: string, enabled: boolean, d
   return undefined;
 }
 
+async function dismissMarketingModal(page: Page): Promise<void> {
+  await page.keyboard.press("Escape").catch(() => {});
+  await page.locator("app-marketing button, app-marketing [aria-label*='cerrar' i]").first().click({ force: true, timeout: 2000 }).catch(() => {});
+}
+
 // ─── Login ───────────────────────────────────────────────────────
 
 // The homepage has 3 elements with text "Mi cuenta": a loan-calculator button
@@ -81,7 +86,7 @@ export async function clickMiCuenta(page: Page): Promise<void> {
 async function login(page: Page, rut: string, password: string, debugLog: string[], doScreenshots: boolean, progress: (s: string) => void): Promise<{ success: true } | { success: false; error: string; screenshot?: string }> {
   debugLog.push("1. Navigating to bank homepage...");
   progress("Abriendo sitio del banco...");
-  await page.goto(BANK_URL, { waitUntil: "networkidle" });
+  await page.goto(BANK_URL, { waitUntil: "domcontentloaded" });
   await delay(2000);
 
   // Dismiss banners/popups
@@ -101,31 +106,27 @@ async function login(page: Page, rut: string, password: string, debugLog: string
   await delay(3000);
   await screenshotIfEnabled(page, "02-login-form", doScreenshots, debugLog);
 
-  // Fill RUT
+  // Fill RUT (form is inside a modal that opens after clicking "Mi Cuenta")
   debugLog.push("3. Filling RUT...");
   progress("Ingresando RUT...");
+  // Wait for the login modal to appear (RUT + Clave fields are visible together)
   const rutInput = page.getByRole("textbox", { name: "RUT", exact: true })
-    .or(page.locator('input[name*="rut"], input[id*="rut"], input[placeholder*="RUT"]').first());
+    .or(page.locator('input[placeholder*="RUT"], input[placeholder*="1234"]').first());
   try {
-    await rutInput.fill(rut, { timeout: 10000 });
+    await rutInput.first().fill(rut, { timeout: 10000 });
   } catch {
     const ss = (await page.screenshot()).toString("base64");
     return { success: false, error: "No se encontró campo de RUT", screenshot: ss };
   }
   await delay(1000);
 
-  // Advance to password step (Falabella uses two-step modal)
-  await page.keyboard.press("Enter");
-  debugLog.push("  Pressed Enter to advance to password step");
-  await delay(2000);
-
-  // Fill password
+  // Fill password (visible together with RUT in the new modal layout)
   debugLog.push("4. Filling password...");
   progress("Ingresando clave...");
-  const pwdInput = page.locator('input[type="password"]').first()
-    .or(page.getByRole("textbox", { name: /[Cc]lave/ }).first());
+  const pwdInput = page.getByRole("textbox", { name: "Clave internet", exact: true })
+    .or(page.locator('input[type="password"]').first());
   try {
-    await pwdInput.fill(password, { timeout: 10000 });
+    await pwdInput.first().fill(password, { timeout: 10000 });
   } catch {
     const ss = (await page.screenshot()).toString("base64");
     return { success: false, error: "No se encontró campo de clave", screenshot: ss };
@@ -190,16 +191,21 @@ async function login(page: Page, rut: string, password: string, debugLog: string
 async function scrapeAccountMovements(page: Page, debugLog: string[], doScreenshots: boolean, progress: (s: string) => void): Promise<{ movements: BankMovement[]; balance?: number }> {
   debugLog.push("7. [Cuenta] Looking for account...");
   progress("Buscando cartola de cuenta...");
+  await dismissMarketingModal(page);
 
   // Try clicking on Cuenta Corriente product card
   const ccLink = page.getByRole("link", { name: /Cuenta Corriente \d/ });
   let navigated = false;
 
   if (await ccLink.isVisible({ timeout: 5000 }).catch(() => false)) {
-    await ccLink.click();
-    await page.waitForLoadState("networkidle").catch(() => {});
-    await delay(3000);
-    navigated = true;
+    try {
+      await ccLink.click();
+      await page.waitForLoadState("networkidle").catch(() => {});
+      await delay(3000);
+      navigated = true;
+    } catch {
+      debugLog.push("  [Cuenta] Account card was blocked by a modal");
+    }
   }
 
   if (!navigated) {
@@ -402,7 +408,7 @@ export async function clickCmrEntry(page: Page): Promise<boolean> {
   ];
   for (const candidate of candidates) {
     if (await candidate.isVisible({ timeout: 3000 }).catch(() => false)) {
-      await candidate.click({ timeout: 5000 }).catch(() => {});
+      await candidate.click({ force: true, timeout: 5000 }).catch(() => {});
       return true;
     }
   }
@@ -420,6 +426,7 @@ async function scrapeCreditCard(page: Page, debugLog: string[], doScreenshots: b
   const cupoData = await extractCupos(page, debugLog);
   if (cupoData) Object.assign(creditCard, cupoData);
 
+  await dismissMarketingModal(page);
   const cmrClicked = await clickCmrEntry(page);
   if (!cmrClicked) {
     debugLog.push("  [CMR] No CMR card found on dashboard");
