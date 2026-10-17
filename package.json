@@ -25,6 +25,7 @@
     "start": "node dist/cli.js",
     "prepare": "npm run build",
     "test": "vitest run",
+    "test:unit": "vitest run --exclude='**/e2e.test.ts'",
     "test:watch": "vitest"
   },
   "keywords": [
