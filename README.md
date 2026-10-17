@@ -43,6 +43,7 @@ Este proyecto opera con **revisión por pares**. Cada cambio debe ser probado y 
 | Itaú | `itau` | ✅ |
 | Banco Estado (CuentaRUT) | `bestado` | ✅ |
 | Tarjeta Cencosud | `cencosud` | ✅ |
+| Tarjeta Lider Bci | `liderbci` | ✅ |
 | Banco Security | `bancosecurity` | ✅ |
 
 **¿Tu banco no está?** → [Agrégalo](CONTRIBUTING.md) — necesitas una cuenta real para probarlo.
@@ -232,6 +233,7 @@ src/
     bci.ts              — BCI (iframes)
     bice.ts             — Banco BICE
     cencosud.ts         — Tarjeta Cencosud (hCaptcha ocasional)
+    liderbci.ts          — Tarjeta Lider Bci
     edwards.ts          — Banco Edwards
     itau.ts             — Itaú
     santander.ts        — Banco Santander
