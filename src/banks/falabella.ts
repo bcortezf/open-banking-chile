@@ -116,20 +116,37 @@ async function login(page: Page, rut: string, password: string, debugLog: string
   // Fill RUT
   debugLog.push("3. Filling RUT...");
   progress("Ingresando RUT...");
-  const rutInput = page.getByRole("textbox", { name: "RUT", exact: true })
-    .or(page.locator('input[name*="rut"], input[id*="rut"], input[placeholder*="RUT"]').first());
-  try {
-    await rutInput.fill(rut, { timeout: 10000 });
-  } catch {
+  // Candidates in priority order. Combining them with .or() breaks when the home page also
+  // shows the credit simulator's "Ingresa tu RUT" input: two matches fail Playwright's strict mode.
+  const rutCandidates = [
+    page.locator('input#document, input[name="document"]'),
+    page.getByRole("textbox", { name: "RUT", exact: true }),
+    page.locator('input[name*="rut"], input[id*="rut"]'),
+  ];
+  let rutFilled = false;
+  for (const candidate of rutCandidates) {
+    const input = candidate.first();
+    if (!(await input.isVisible({ timeout: 3000 }).catch(() => false))) continue;
+    try {
+      await input.fill(rut, { timeout: 10000 });
+      rutFilled = true;
+      break;
+    } catch { /* try next */ }
+  }
+  if (!rutFilled) {
     const ss = (await page.screenshot()).toString("base64");
     return { success: false, error: "No se encontró campo de RUT", screenshot: ss };
   }
   await delay(1000);
 
-  // Advance to password step (Falabella uses two-step modal)
-  await page.keyboard.press("Enter");
-  debugLog.push("  Pressed Enter to advance to password step");
-  await delay(2000);
+  // Older login was a two-step modal; the current one shows RUT and password together.
+  const passwordVisible = await page.locator('input[type="password"]').first()
+    .isVisible({ timeout: 1000 }).catch(() => false);
+  if (!passwordVisible) {
+    await page.keyboard.press("Enter");
+    debugLog.push("  Pressed Enter to advance to password step");
+    await delay(2000);
+  }
 
   // Fill password
   debugLog.push("4. Filling password...");
@@ -549,11 +566,22 @@ async function scrapeCreditCard(page: Page, debugLog: string[], doScreenshots: b
   if (cupoData) Object.assign(creditCard, cupoData);
 
   // Click on CMR product card
-  const cmrLink = page.getByRole("link", { name: /CMR/ }).first()
-    .or(page.locator("#cardDetail0, [id^='cardDetail']").first())
-    .or(page.locator("a, button, div").filter({ hasText: /CMR/i }).first());
+  // Candidates in priority order: the product card under "Mis productos" first, since the header's
+  // "CMR Falabella" logo is also a link. Joining them with .or() matched several elements and
+  // Playwright's strict mode made isVisible() fail, so the card was reported as missing.
+  const cmrCandidates = [
+    page.locator("#cardDetail0, [id^='cardDetail']"),
+    page.getByText(/CMR (Mastercard|Visa)/i),
+    page.getByRole("link", { name: /CMR (Mastercard|Visa)/i }),
+    page.getByRole("link", { name: /CMR/ }),
+  ];
+  let cmrLink = null;
+  for (const candidate of cmrCandidates) {
+    const el = candidate.first();
+    if (await el.isVisible({ timeout: 3000 }).catch(() => false)) { cmrLink = el; break; }
+  }
 
-  if (!(await cmrLink.isVisible({ timeout: 5000 }).catch(() => false))) {
+  if (!cmrLink) {
     debugLog.push("  [CMR] No CMR card found on dashboard");
     return { movements: [], creditCard };
   }
