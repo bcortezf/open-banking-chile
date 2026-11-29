@@ -451,9 +451,12 @@ async function scrapeCreditCard(page: Page, debugLog: string[], doScreenshots: b
     await waitForCmrContent(page, CMR_WAIT_MS);
   }
 
-  // ── No facturados (default tab) ────────────────────────────────
+  // ── No facturados ("Últimos movimientos" tab) ──────────────────
   debugLog.push("10. [CMR] Extracting unbilled movements...");
   progress("Extrayendo movimientos TC por facturar...");
+  if (await clickCmrTab(page, debugLog, CMR_TABS.unbilled)) {
+    await waitForCmrContent(page, CMR_WAIT_MS);
+  }
 
   // Extract billing period info
   const unbilledInfo = await extractUnbilledPeriodInfo(page);
@@ -471,7 +474,7 @@ async function scrapeCreditCard(page: Page, debugLog: string[], doScreenshots: b
   debugLog.push("11. [CMR] Switching to facturados tab...");
   progress("Extrayendo movimientos TC facturados...");
 
-  const tabClicked = await clickCmrTab(page, debugLog);
+  const tabClicked = await clickCmrTab(page, debugLog, CMR_TABS.billed);
   if (tabClicked) {
     await delay(2000);
     await waitForCmrContent(page, CMR_WAIT_MS);
@@ -658,16 +661,25 @@ async function extractBilledStatementInfo(page: Page): Promise<{ billingDate?: s
   }, "credit-card-movements");
 }
 
-async function clickCmrTab(page: Page, debugLog: string[]): Promise<boolean> {
-  const result = await page.evaluate(({ host, radioId }: { host: string; radioId: string }) => {
+// The CMR detail page has radio-button tabs inside the credit-card-movements
+// shadow root. Which tab is active on arrival depends on the entry point (the
+// "Estado de cuenta" button lands on "Estados de Cuenta CMR", the PDF viewer),
+// so always select the tab explicitly before extracting.
+const CMR_TABS = {
+  unbilled: { radioIds: ["lastMovements", "latestMovements", "unbilledMovements"], labelText: "últimos movimientos", name: "últimos movimientos" },
+  billed: { radioIds: ["invoicedMovements"], labelText: "facturado", name: "facturados" },
+};
+
+async function clickCmrTab(page: Page, debugLog: string[], tab: { radioIds: string[]; labelText: string; name: string }): Promise<boolean> {
+  const result = await page.evaluate(({ host, radioIds, labelText }: { host: string; radioIds: string[]; labelText: string }) => {
     const shadowEl = document.querySelector(host) as Element & { shadowRoot?: ShadowRoot };
     const roots: Array<Document | ShadowRoot> = [];
     if (shadowEl?.shadowRoot) roots.push(shadowEl.shadowRoot);
     roots.push(document);
 
-    // Try well-known radio id first
+    // Try well-known radio ids first
     for (const root of roots) {
-      const radio = root.querySelector(`#${radioId}`) as HTMLInputElement | null;
+      const radio = radioIds.map((id) => root.querySelector(`#${id}`) as HTMLInputElement | null).find(Boolean) ?? null;
       if (radio) {
         radio.checked = true;
         radio.dispatchEvent(new Event("change", { bubbles: true }));
@@ -679,10 +691,10 @@ async function clickCmrTab(page: Page, debugLog: string[]): Promise<boolean> {
       }
     }
 
-    // Fallback: find label containing "facturado"
+    // Fallback: find label by its text
     for (const root of roots) {
       for (const label of Array.from(root.querySelectorAll<HTMLLabelElement>("label"))) {
-        if (!label.innerText?.trim().toLowerCase().includes("facturado")) continue;
+        if (!label.textContent?.trim().toLowerCase().includes(labelText)) continue;
         const forId = label.getAttribute("for");
         const radio = forId
           ? (root.querySelector(`#${forId}`) as HTMLInputElement | null)
@@ -697,9 +709,9 @@ async function clickCmrTab(page: Page, debugLog: string[]): Promise<boolean> {
       }
     }
     return null;
-  }, { host: "credit-card-movements", radioId: "invoicedMovements" });
+  }, { host: "credit-card-movements", radioIds: tab.radioIds, labelText: tab.labelText });
 
-  if (result) debugLog.push(`  CMR: Clicked facturados tab via ${result}`);
+  if (result) debugLog.push(`  CMR: Clicked ${tab.name} tab via ${result}`);
   return result !== null;
 }
 
