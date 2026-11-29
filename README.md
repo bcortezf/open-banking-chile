@@ -58,6 +58,7 @@ También en esta versión: utilidades compartidas (`parseChileanAmount`, `normal
 | Itaú                              | `itau`       | ✅ Funcional |
 | Banco Estado (CuentaRUT)          | `bestado`    | ✅ Funcional |
 | Tarjeta Cencosud                  | `cencosud`   | ✅ Funcional |
+| Banco Ripley (cuenta + TC)        | `ripley`     | ✅ Funcional |
 
 **¿Tu banco no está?** → [Contribuir](#contribuir)
 
@@ -139,6 +140,10 @@ BESTADO_PASS=tu_clave
 # Tarjeta Cencosud
 CENCOSUD_RUT=12345678-9
 CENCOSUD_PASS=tu_clave
+
+# Banco Ripley (clave digital de web.bancoripley.cl)
+RIPLEY_RUT=12345678-9
+RIPLEY_PASS=tu_clave_digital
 ```
 
 Ejecuta la librería con el comando `npx`, `dotenv` incluirá automáticamente las variables de entorno.
@@ -153,6 +158,7 @@ npx open-banking-chile --bank edwards --pretty
 npx open-banking-chile --bank itau --pretty
 npx open-banking-chile --bank bestado --pretty
 npx open-banking-chile --bank cencosud --pretty
+npx open-banking-chile --bank ripley --pretty
 
 # Solo movimientos
 npx open-banking-chile --bank falabella --movements | jq .
@@ -328,6 +334,7 @@ src/
     cencosud.ts               — Tarjeta Cencosud (hCaptcha intermitente, requiere --headful si aparece)
     edwards.ts                — Banco Edwards
     itau.ts                   — Itaú
+    ripley.ts                 — Banco Ripley (cuenta corriente + tarjeta; lee el DOM porque la API va cifrada)
     santander.ts              — Banco Santander
     scotiabank.ts             — Scotiabank Chile
 ```

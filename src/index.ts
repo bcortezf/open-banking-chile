@@ -10,6 +10,7 @@ import santander from "./banks/santander.js";
 import scotiabank from "./banks/scotiabank.js";
 import type { BankScraper } from "./types.js";
 import cencosud from "./banks/cencosud.js";
+import ripley from "./banks/ripley.js";
 
 /** Registro de todos los bancos disponibles */
 export const banks: Record<string, BankScraper> = {
@@ -24,6 +25,7 @@ export const banks: Record<string, BankScraper> = {
   santander,
   scotiabank,
   cencosud,
+  ripley,
 };
 
 /** Lista de bancos soportados */
@@ -66,3 +68,4 @@ export { default as santander } from "./banks/santander.js";
 export { default as bancosecurity } from "./banks/bancosecurity.js";
 export { default as scotiabank } from "./banks/scotiabank.js";
 export { default as cencosud } from "./banks/cencosud.js";
+export { default as ripley } from "./banks/ripley.js";

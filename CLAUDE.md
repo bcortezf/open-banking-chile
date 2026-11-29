@@ -1,7 +1,7 @@
 # Open Banking Chile
 
 ## What is this?
-Open source scrapers for Chilean banks. Clean architecture with three layers: infrastructure (browser lifecycle), actions (reusable scraping operations), and banks (bank-specific orchestration). 9 banks supported.
+Open source scrapers for Chilean banks. Clean architecture with three layers: infrastructure (browser lifecycle), actions (reusable scraping operations), and banks (bank-specific orchestration). 12 banks/cards supported.
 
 ## Project structure
 ```
@@ -22,8 +22,8 @@ src/
     balance.ts             — Balance extraction (regex + CSS selector fallbacks)
     two-factor.ts          — 2FA detection and wait (configurable keywords/timeout)
   banks/
-    falabella.ts, bchile.ts, bci.ts, bestado.ts, bice.ts,
-    edwards.ts, itau.ts, santander.ts, scotiabank.ts
+    falabella.ts, bchile.ts, bci.ts, bestado.ts, bice.ts, bancosecurity.ts,
+    cencosud.ts, edwards.ts, itau.ts, ripley.ts, santander.ts, scotiabank.ts
 ```
 
 ## How to help the user

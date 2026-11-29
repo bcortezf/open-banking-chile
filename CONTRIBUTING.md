@@ -147,7 +147,6 @@ En `src/utils.ts` hay funciones compartidas que puedes usar:
 - Banco Scotiabank
 - Banco BICE
 - Banco Security
-- Banco Ripley
 - Banco Consorcio
 - Coopeuch
 - Tenpo
