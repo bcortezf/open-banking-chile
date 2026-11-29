@@ -293,6 +293,24 @@ La IA **no reemplaza** las pruebas con cuentas reales. Solo es un filtro de segu
 # Sincronizar BICE con 3 meses históricos
 0 7 * * * cd ~/open-banking-chile && BICE_MONTHS=3 node dist/cli.js --bank bice >> /var/log/bank-sync.log 2>&1
 
+# Banco de Chile con los 2 últimos estados de cuenta de la tarjeta (por defecto solo el último)
+0 7 * * * cd ~/open-banking-chile && BCHILE_STATEMENTS=2 node dist/cli.js --bank bchile >> /var/log/bank-sync.log 2>&1
+```
+
+Variables de Banco de Chile:
+
+| Variable | Uso |
+|---|---|
+| `BCHILE_STATEMENTS` | Cuántos estados de cuenta facturados traer (default `1`, el último) |
+| `BCHILE_2FA_TIMEOUT_SEC` | Segundos que espera la aprobación 2FA (default `180`, máx. `600`) |
+| `BCHILE_DEBUG_STATEMENT` | Si está definida, agrega al `debug` las secciones del estado de cuenta y las filas omitidas |
+
+Los movimientos facturados salen de tres secciones del estado de cuenta: operaciones, cargos/impuestos/abonos
+(comisión de administración, impuesto de timbre) y productos/servicios voluntarios. Las filas de subtotal
+("TOTAL …") se omiten.
+
+```bash
+
 # Sincronizar todos los bancos (usando el script)
 0 8 * * * cd ~/open-banking-chile && bash finapp/scripts/daily.sh >> data/sync.log 2>&1
 ```
