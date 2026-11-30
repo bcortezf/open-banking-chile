@@ -1284,36 +1284,38 @@ async function fetchCreditCardData(
         }
 
         // BCHILE_STATEMENTS=N fetches the N most recent statements (default 1, the latest).
+        // Banco de Chile can expose different billing dates for national and international
+        // movements, so each endpoint must use its own list rather than reuse the national one.
         const statementCount = Math.max(1, parseInt(process.env.BCHILE_STATEMENTS || "1", 10) || 1);
-        const billingDates = (fechas.listaNacional ?? [])
-          .map((f) => f.fechaFacturacion)
-          .filter(Boolean)
-          .slice(0, statementCount);
+        const statementSources: Array<{
+          label: string;
+          endpoint: "nacional" | "internacional";
+          dates: string[];
+        }> = [
+          {
+            label: "NAC",
+            endpoint: "nacional",
+            dates: (fechas.listaNacional ?? []).map((f) => f.fechaFacturacion).filter(Boolean).slice(0, statementCount),
+          },
+          {
+            label: "INT",
+            endpoint: "internacional",
+            dates: (fechas.listaInternacional ?? []).map((f) => f.fechaFacturacion).filter(Boolean).slice(0, statementCount),
+          },
+        ];
         const numeroCuenta = fechas.numeroCuenta;
-        if (billingDates.length > 0 && numeroCuenta) {
-          for (const fechaFacturacion of billingDates) {
-            try {
+        if (statementSources.some(({ dates }) => dates.length > 0) && numeroCuenta) {
+          for (const { label, endpoint, dates } of statementSources) {
+            for (const fechaFacturacion of dates) {
               const resumenBody = { ...fechasBody, fechaFacturacion, numeroCuenta };
 
-              const [nacMovs, intMovs] = await Promise.allSettled([
-                fetchResumenMovements(page, "nacional", resumenBody, tag, debugLog),
-                fetchResumenMovements(page, "internacional", resumenBody, tag, debugLog),
-              ]);
-
-              if (nacMovs.status === "fulfilled") {
-                movements.push(...nacMovs.value);
-                debugLog.push(`    Facturados NAC ${fechaFacturacion}: ${nacMovs.value.length} movements`);
-              } else {
-                debugLog.push(`    Could not fetch facturados NAC ${fechaFacturacion}: ${nacMovs.reason}`);
+              try {
+                const billedMovements = await fetchResumenMovements(page, endpoint, resumenBody, tag, debugLog);
+                movements.push(...billedMovements);
+                debugLog.push(`    Facturados ${label} ${fechaFacturacion}: ${billedMovements.length} movements`);
+              } catch (err) {
+                debugLog.push(`    Could not fetch facturados ${label} ${fechaFacturacion}: ${err instanceof Error ? err.message : String(err)}`);
               }
-              if (intMovs.status === "fulfilled") {
-                movements.push(...intMovs.value);
-                debugLog.push(`    Facturados INT ${fechaFacturacion}: ${intMovs.value.length} movements`);
-              } else {
-                debugLog.push(`    Could not fetch facturados INT ${fechaFacturacion}: ${intMovs.reason}`);
-              }
-            } catch (err) {
-              debugLog.push(`    Could not fetch facturados ${fechaFacturacion}: ${err instanceof Error ? err.message : String(err)}`);
             }
           }
         } else if (!numeroCuenta) {

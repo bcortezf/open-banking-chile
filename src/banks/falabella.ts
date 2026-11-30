@@ -122,6 +122,7 @@ async function login(page: Page, rut: string, password: string, debugLog: string
     page.locator('input#document, input[name="document"]'),
     page.getByRole("textbox", { name: "RUT", exact: true }),
     page.locator('input[name*="rut"], input[id*="rut"]'),
+    page.locator('input[placeholder*="RUT" i]'),
   ];
   let rutFilled = false;
   for (const candidate of rutCandidates) {
