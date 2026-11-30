@@ -1156,7 +1156,7 @@ async function fetchResumenMovements(
   for (const section of RESUMEN_SECTIONS) {
     for (const tx of resumen[section]?.transaccionesTarjetas ?? []) {
       if (tx.grupo === "totales") continue;
-      // Subtotal rows are not movements: some come without a date ("TOTAL TARJETA XXXX1651"),
+      // Subtotal rows are not movements: some come without a date ("TOTAL TARJETA XXXX1234"),
       // which used to throw on .trim() and drop the whole statement; others are dated
       // ("TOTAL PAGOS A LA CUENTA", "TOTAL COMPRAS EN CUOTAS A LA CUENTA") and would double amounts.
       if (!tx.fechaTransaccionString || /^TOTAL\s/i.test((tx.descripcion ?? "").trim())) {
